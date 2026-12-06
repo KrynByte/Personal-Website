@@ -101,9 +101,12 @@
   function resize() {
     const bounds = area.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
+    const side = Math.min(bounds.width, bounds.height);
+    const left = (bounds.width - side) / 2;
+    const top = (bounds.height - side) / 2;
     for (const dot of dots) {
-      dot.x = width ? dot.x * bounds.width / width : random(0, bounds.width);
-      dot.y = height ? dot.y * bounds.height / height : random(0, bounds.height);
+      dot.x = width ? dot.x * bounds.width / width : random(left, left + side);
+      dot.y = height ? dot.y * bounds.height / height : random(top, top + side);
     }
     width = bounds.width;
     height = bounds.height;
