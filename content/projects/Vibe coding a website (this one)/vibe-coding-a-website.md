@@ -1,4 +1,4 @@
-- Note. No, an LLM did not write this, I really do just like using em dashes.
+- No, an LLM did not write this, I really do just like using em dashes.
 
 ### The Motivation
 
