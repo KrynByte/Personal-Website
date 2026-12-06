@@ -15,7 +15,7 @@ from urllib.parse import quote, unquote, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "_site"
 SECTIONS = (
-    ("projects", "projects", "Projects", "project-cube.js"),
+    ("projects", "projects", "Projects", "project-terrain.js"),
     ("blog", "weblog", "Weblog", "weblog-heading.js"),
 )
 SITE_LINKS = (
