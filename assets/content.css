@@ -65,7 +65,8 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
   position: relative;
   overflow: hidden;
 }
-.terrain-field {
+.terrain-field,
+.terrain-scatter {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -73,7 +74,10 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 }
 .terrain-field { display: block; pointer-events: none; }
 
+.terrain-scatter { border: 0; background: transparent; cursor: pointer; }
+.terrain-scatter:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
+  .terrain-scatter { display: none; }
 }
 
 .weblog-hero {
