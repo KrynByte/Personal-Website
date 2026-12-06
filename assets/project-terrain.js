@@ -9,7 +9,7 @@
   const tilt = Math.PI / 7;
   const sinTilt = Math.sin(tilt);
   const cosTilt = Math.cos(tilt);
-  const resolution = 29;
+  const dotCount = 841;
   const peaks = [
     { x: random(-.42, -.14), z: random(-.28, .12), height: random(.90, 1.08), spread: .26 },
     { x: random(.22, .47), z: random(.20, .43), height: random(.58, .77), spread: .20 },
@@ -23,26 +23,18 @@
     }, 0);
   }
 
-  const targets = [];
-  for (let row = 0; row < resolution; row++) {
-    for (let column = 0; column < resolution; column++) {
-      const x = 2 * column / (resolution - 1) - 1;
-      const z = 2 * row / (resolution - 1) - 1;
-      targets.push({ x, z, y: terrainHeight(x, z) });
-    }
-  }
-  const meanHeight = targets.reduce((sum, dot) => sum + dot.y, 0) / targets.length;
-  for (const target of targets) target.y -= meanHeight;
+  const dots = Array.from({ length: dotCount }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
 
-  const dots = targets.map(home => ({ home, x: 0, y: 0, vx: 0, vy: 0 }));
-  function shuffleTargets() {
-    // A random cyclic permutation gives every dot a different home.
-    for (let i = dots.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * i);
-      [dots[i].home, dots[j].home] = [dots[j].home, dots[i].home];
+  function sampleTargets() {
+    for (const dot of dots) {
+      const x = random(-1, 1);
+      const z = random(-1, 1);
+      dot.home = { x, z, y: terrainHeight(x, z) };
     }
   }
-  shuffleTargets();
+
+  sampleTargets();
+  const meanHeight = dots.reduce((sum, dot) => sum + dot.home.y, 0) / dots.length;
 
   let width = 0;
   let height = 0;
@@ -59,7 +51,7 @@
       const x = dot.home.x * cos - dot.home.z * sin;
       const z = dot.home.x * sin + dot.home.z * cos;
       const screenX = width / 2 + x * scale;
-      const screenY = height / 2 + (z * sinTilt - dot.home.y * cosTilt) * scale;
+      const screenY = height / 2 + (z * sinTilt - (dot.home.y - meanHeight) * cosTilt) * scale;
       if (snap) {
         dot.x = screenX;
         dot.y = screenY;
@@ -90,10 +82,13 @@
 
   const tickMs = 1000 / 180;
   let elapsed = 0;
+  let entranceDelay = 180;
   function animate(time) {
     const delta = lastTime === undefined ? 0 : Math.min(time - lastTime, 50);
     lastTime = time;
-    elapsed += delta;
+    const hold = Math.min(entranceDelay, delta);
+    entranceDelay -= hold;
+    elapsed += delta - hold;
     while (elapsed >= tickMs) {
       angle = (angle + tickMs * .00024) % (2 * Math.PI);
       step();
@@ -128,7 +123,8 @@
   }
 
   area.querySelector('.terrain-scatter').addEventListener('click', () => {
-    shuffleTargets();
+    entranceDelay = 0;
+    sampleTargets();
     for (const dot of dots) {
       dot.vx = random(-4, 4);
       dot.vy = random(-4, 4);
