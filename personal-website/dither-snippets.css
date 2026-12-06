@@ -1,0 +1,28 @@
+/* Regular 50% checkerboard. Four gradients can overlap oddly; a repeating
+   two-color gradient gives a predictable 8px checker tile. */
+.dither-50 {
+  background-color: #0a0a0a;
+  background-image: conic-gradient(#fff 25%, #0a0a0a 0 50%, #fff 0 75%, #0a0a0a 0);
+  background-size: 8px 8px;
+}
+
+/* Sparse square dots, centered in each 8px cell. */
+.dither-12 {
+  background-color: #0a0a0a;
+  background-image: radial-gradient(#fff 1.5px, transparent 1.6px);
+  background-size: 8px 8px;
+}
+
+/* Put this class on a positioned wrapper. Overlay does not intercept input. */
+.pixel-grid-overlay { position: relative; isolation: isolate; }
+.pixel-grid-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image:
+    linear-gradient(to right, rgba(0,0,0,.65) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,0,.65) 1px, transparent 1px);
+  background-size: 4px 4px;
+  pointer-events: none;
+}
