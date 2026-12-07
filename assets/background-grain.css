@@ -1,0 +1,15 @@
+/* Paint after the background canvas, at the same layer beneath the foreground. */
+.noise-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("background-grain.webp") center / cover;
+  /* Map the dark base to white, the neutral color for multiply. */
+  filter: grayscale(1) brightness(.93) contrast(1.15) invert(1);
+  mix-blend-mode: multiply;
+  opacity: .18;
+}
+
+.article-page.noise-stage::after { position: fixed; }
