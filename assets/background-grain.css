@@ -5,8 +5,8 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url("background-grain.webp") center / cover;
-  filter: url("background-grain.svg#black-grain");
+  background: url("background-grain copy.jpg") center / cover;
+  mix-blend-mode: multiply;
   opacity: 1;
 }
 
