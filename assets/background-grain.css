@@ -9,7 +9,7 @@
   /* Map the dark base to white, the neutral color for multiply. */
   filter: grayscale(1) brightness(.93) contrast(1.15) invert(1);
   mix-blend-mode: multiply;
-  opacity: .18;
+  opacity: .8;
 }
 
 .article-page.noise-stage::after { position: fixed; }
