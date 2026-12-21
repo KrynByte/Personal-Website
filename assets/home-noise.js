@@ -2,7 +2,7 @@
 // Each tile is 16x16 binary pixels, so the full image remains 1-bit.
 const canvas = document.querySelector('#noise');
 const ctx = canvas.getContext('2d', { alpha: false });
-const setTrailGrid = createNoiseTrail(canvas, ctx);
+const setTrailGrid = createNoiseTrail(canvas, ctx, { touch: true });
 const stage = canvas.parentElement;
 const identity = stage.querySelector('.identity');
 const pageLinks = stage.querySelector('.page-links');

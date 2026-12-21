@@ -1,4 +1,4 @@
-function createNoiseTrail(canvas, context) {
+function createNoiseTrail(canvas, context, { touch = false } = {}) {
   const duration = 3000;
   const radius = 1.5;
   const darkness = .78;
@@ -42,8 +42,9 @@ function createNoiseTrail(canvas, context) {
   }
 
   const stage = canvas.parentElement;
-  stage.addEventListener('pointermove', event => {
-    if (!grid || event.pointerType !== 'mouse' || reducedMotion.matches) return;
+  function trace(event) {
+    if (!grid || reducedMotion.matches || !event.isPrimary) return;
+    if (event.pointerType !== 'mouse' && !touch) return;
     const bounds = canvas.getBoundingClientRect();
     const localX = event.clientX - bounds.left, localY = event.clientY - bounds.top;
     if (localX < 0 || localY < 0 || localX >= bounds.width || localY >= bounds.height) {
@@ -52,19 +53,26 @@ function createNoiseTrail(canvas, context) {
     }
     const x = localX * grid.image.width / (bounds.width * grid.tileSize);
     const y = localY * grid.image.height / (bounds.height * grid.tileSize);
-    // Break the trail across scroll jumps on backgrounds that move with the page.
-    if (previousPointer?.left !== bounds.left || previousPointer?.top !== bounds.top) previousPointer = undefined;
-    const start = previousPointer ?? { x, y };
+    // Start fresh when the input changes or the canvas moves with the page.
+    const continuous = previousPointer?.id === event.pointerId &&
+      previousPointer.left === bounds.left && previousPointer.top === bounds.top;
+    const start = continuous ? previousPointer : { x, y };
     const dx = x - start.x, dy = y - start.y;
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 2));
     const time = performance.now();
     for (let step = 1; step <= steps; step++) {
       darkenNear(start.x + dx * step / steps, start.y + dy * step / steps, time);
     }
-    previousPointer = { x, y, left: bounds.left, top: bounds.top };
+    previousPointer = { id: event.pointerId, x, y, left: bounds.left, top: bounds.top };
     if (tiles.size && frame === undefined) frame = requestAnimationFrame(draw);
-  }, { passive: true });
-  stage.addEventListener('pointerleave', () => { previousPointer = undefined; });
+  }
+  stage.addEventListener('pointermove', trace, { passive: true });
+  if (touch) stage.addEventListener('pointerdown', trace, { passive: true });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
+    stage.addEventListener(type, event => {
+      if (previousPointer?.id === event.pointerId) previousPointer = undefined;
+    });
+  }
 
   return function setGrid(nextGrid) {
     grid = nextGrid;
