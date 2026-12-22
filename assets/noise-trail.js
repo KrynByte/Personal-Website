@@ -1,4 +1,4 @@
-function createNoiseTrail(canvas, context, { touch = false } = {}) {
+function createNoiseTrail(canvas, context, { touch = false, preventPan = false } = {}) {
   const duration = 3000;
   const radius = 1.5;
   const darkness = .78;
@@ -42,11 +42,10 @@ function createNoiseTrail(canvas, context, { touch = false } = {}) {
   }
 
   const stage = canvas.parentElement;
-  function trace(event) {
-    if (!grid || reducedMotion.matches || !event.isPrimary) return;
-    if (event.pointerType !== 'mouse' && !touch) return;
+  function trace({ clientX, clientY }, id) {
+    if (!grid || reducedMotion.matches) return;
     const bounds = canvas.getBoundingClientRect();
-    const localX = event.clientX - bounds.left, localY = event.clientY - bounds.top;
+    const localX = clientX - bounds.left, localY = clientY - bounds.top;
     if (localX < 0 || localY < 0 || localX >= bounds.width || localY >= bounds.height) {
       previousPointer = undefined;
       return;
@@ -54,7 +53,7 @@ function createNoiseTrail(canvas, context, { touch = false } = {}) {
     const x = localX * grid.image.width / (bounds.width * grid.tileSize);
     const y = localY * grid.image.height / (bounds.height * grid.tileSize);
     // Start fresh when the input changes or the canvas moves with the page.
-    const continuous = previousPointer?.id === event.pointerId &&
+    const continuous = previousPointer?.id === id &&
       previousPointer.left === bounds.left && previousPointer.top === bounds.top;
     const start = continuous ? previousPointer : { x, y };
     const dx = x - start.x, dy = y - start.y;
@@ -63,11 +62,36 @@ function createNoiseTrail(canvas, context, { touch = false } = {}) {
     for (let step = 1; step <= steps; step++) {
       darkenNear(start.x + dx * step / steps, start.y + dy * step / steps, time);
     }
-    previousPointer = { id: event.pointerId, x, y, left: bounds.left, top: bounds.top };
+    previousPointer = { id, x, y, left: bounds.left, top: bounds.top };
     if (tiles.size && frame === undefined) frame = requestAnimationFrame(draw);
   }
-  stage.addEventListener('pointermove', trace, { passive: true });
-  if (touch) stage.addEventListener('pointerdown', trace, { passive: true });
+  // Use one input stream per finger, even when Safari also emits pointer events.
+  const nativeTouch = touch && 'ontouchstart' in window;
+  if (nativeTouch) {
+    function traceTouch(event) {
+      if (event.touches.length !== 1) {
+        previousPointer = undefined;
+        return;
+      }
+      // Reserve single-finger drags for the artwork, leaving taps and pinches alone.
+      if (preventPan && event.type === 'touchmove' && event.cancelable) event.preventDefault();
+      const finger = event.touches[0];
+      trace(finger, `touch-${finger.identifier}`);
+    }
+    stage.addEventListener('touchstart', traceTouch, { passive: true });
+    stage.addEventListener('touchmove', traceTouch, { passive: !preventPan });
+    for (const type of ['touchend', 'touchcancel']) {
+      stage.addEventListener(type, () => { previousPointer = undefined; }, { passive: true });
+    }
+  }
+
+  function tracePointer(event) {
+    if (!event.isPrimary || (!touch && event.pointerType !== 'mouse')) return;
+    if (nativeTouch && event.pointerType === 'touch') return;
+    trace(event, event.pointerId);
+  }
+  stage.addEventListener('pointermove', tracePointer, { passive: true });
+  if (touch) stage.addEventListener('pointerdown', tracePointer, { passive: true });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
     stage.addEventListener(type, event => {
       if (previousPointer?.id === event.pointerId) previousPointer = undefined;
