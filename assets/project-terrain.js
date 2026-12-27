@@ -9,7 +9,7 @@
   const tilt = Math.PI / 7;
   const sinTilt = Math.sin(tilt);
   const cosTilt = Math.cos(tilt);
-  const dotCount = 841;
+  const gridSize = 29;
   const peaks = [
     { x: random(-.42, -.14), z: random(-.28, .12), height: random(.90, 1.08), spread: .26 },
     { x: random(.22, .47), z: random(.20, .43), height: random(.58, .77), spread: .20 },
@@ -23,17 +23,11 @@
     }, 0);
   }
 
-  const dots = Array.from({ length: dotCount }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
-
-  function sampleTargets() {
-    for (const dot of dots) {
-      const x = random(-1, 1);
-      const z = random(-1, 1);
-      dot.home = { x, z, y: terrainHeight(x, z) };
-    }
-  }
-
-  sampleTargets();
+  const dots = Array.from({ length: gridSize ** 2 }, (_, index) => {
+    const x = 2 * (index % gridSize) / (gridSize - 1) - 1;
+    const z = 2 * Math.floor(index / gridSize) / (gridSize - 1) - 1;
+    return { x: 0, y: 0, vx: 0, vy: 0, home: { x, z, y: terrainHeight(x, z) } };
+  });
   const meanHeight = dots.reduce((sum, dot) => sum + dot.home.y, 0) / dots.length;
 
   let width = 0;
@@ -127,7 +121,6 @@
 
   area.querySelector('.terrain-scatter').addEventListener('click', () => {
     entranceDelay = 0;
-    sampleTargets();
     for (const dot of dots) {
       dot.vx = random(-4, 4);
       dot.vy = random(-4, 4);
