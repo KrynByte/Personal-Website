@@ -121,9 +121,12 @@
 
   area.querySelector('.terrain-scatter').addEventListener('click', () => {
     entranceDelay = 0;
+    const maxSpeed = Math.min(24, Math.min(width, height) * .075);
     for (const dot of dots) {
-      dot.vx = random(-4, 4);
-      dot.vy = random(-4, 4);
+      const direction = random(0, 2 * Math.PI);
+      const speed = random(.6, 1) * maxSpeed;
+      dot.vx = Math.cos(direction) * speed;
+      dot.vy = Math.sin(direction) * speed;
     }
   });
   reducedMotion.addEventListener('change', updateMotion);
