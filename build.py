@@ -2,7 +2,7 @@
 
 import ctypes
 from ctypes.util import find_library
-from html import escape
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -124,11 +124,36 @@ def navigation(current, prefix=""):
     )
 
 
+def numbered_bundles(content):
+    """Unnumbered folders are drafts. Each section has its own sequence."""
+    bundles = {}
+    for path in content.glob("*"):
+        match = re.match(r"^([0-9]+)(?:$|[-_. ])", path.name)
+        if not match or not path.is_dir():
+            continue
+        number = int(match[1])
+        if number in bundles:
+            raise ValueError(f"{path.relative_to(ROOT)} shares number {number} with {bundles[number].name}.")
+        bundles[number] = path
+    return [bundles[number] for number in sorted(bundles, reverse=True)]
+
+
+def extract_title(html, markdown):
+    # Work on CommonMark output so fenced code is ignored and Setext headings work.
+    heading = re.search(r"<h([1-6])>(.*?)</h\1>", html, re.DOTALL)
+    if not heading:
+        raise ValueError(f"{markdown.relative_to(ROOT)} needs a Markdown heading for its title.")
+    text = unescape(re.sub(r"<[^>]*>", "", heading[2])).strip()
+    if not text:
+        raise ValueError(f"{markdown.relative_to(ROOT)} needs text in its first heading.")
+    return escape(text), html[:heading.start()] + html[heading.end():]
+
+
 def render_section(folder, index, section, intro_script, markdown_to_html, public_files):
     cards = []
     pages = {}
     content = ROOT / "content" / folder
-    for bundle in sorted(path for path in content.glob("*") if path.is_dir() and not path.name.startswith(".")):
+    for bundle in numbered_bundles(content):
         files = [path for path in bundle.iterdir() if path.is_file() and not path.name.startswith(".")]
         markdown_files = [path for path in files if path.suffix.lower() == ".md"]
         images = [path for path in files if path.suffix.lower() in IMAGE_TYPES]
@@ -143,15 +168,15 @@ def render_section(folder, index, section, intro_script, markdown_to_html, publi
         if len(heroes) != 1:
             raise ValueError(f"{label} needs exactly one hero image named {markdown.stem} with an image extension.")
 
-        words = re.sub(r"[-_]+", " ", markdown.stem).split()
-        title = escape(" ".join(word[:1].upper() + word[1:] for word in words))
+        html = markdown_to_html(markdown.read_text(encoding="utf-8"))
+        title, article = extract_title(html, markdown)
         page = ROOT / index / f"{markdown.stem}.html"
         if any(existing.name.casefold() == page.name.casefold() for existing in pages):
             raise ValueError(f"{label} has a duplicate article filename: {page.name}")
         image = site_url(heroes[0])
         public_files.add(heroes[0])
         body = BundleLinks(bundle.resolve(), public_files)
-        body.feed(markdown_to_html(markdown.read_text(encoding="utf-8")))
+        body.feed(article.lstrip())
         body.close()
 
         cards.append(template("card").substitute(title=title, url=site_url(page), image=image))
