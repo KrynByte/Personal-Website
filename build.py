@@ -160,8 +160,6 @@ def render_section(folder, index, section, intro_script, markdown_to_html, publi
         label = bundle.relative_to(ROOT)
         if len(markdown_files) != 1:
             raise ValueError(f"{label} needs exactly one Markdown file.")
-        if folder == "blog" and len(images) != 1:
-            raise ValueError(f"{label} needs exactly one image.")
 
         markdown = markdown_files[0]
         heroes = [image for image in images if image.stem == markdown.stem]
