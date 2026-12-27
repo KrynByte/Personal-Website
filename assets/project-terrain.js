@@ -9,17 +9,17 @@
   const tilt = Math.PI / 7;
   const sinTilt = Math.sin(tilt);
   const cosTilt = Math.cos(tilt);
-  const gridSize = 20;
-  const peaks = [
-    { x: random(-.42, -.14), z: random(-.28, .12), height: random(.90, 1.08), spread: .26 },
-    { x: random(.22, .47), z: random(.20, .43), height: random(.58, .77), spread: .20 },
-    { x: random(.16, .40), z: random(-.47, -.26), height: random(.45, .64), spread: .22 },
+  const gridSize = 29;
+  const wells = [
+    { x: random(-.42, -.14), z: random(-.28, .12), depth: random(.90, 1.08), spread: .26 },
+    { x: random(.22, .47), z: random(.20, .43), depth: random(.58, .77), spread: .20 },
+    { x: random(.16, .40), z: random(-.47, -.26), depth: random(.45, .64), spread: .22 },
   ];
 
   function terrainHeight(x, z) {
-    return peaks.reduce((height, peak) => {
-      const distanceSquared = (x - peak.x) ** 2 + (z - peak.z) ** 2;
-      return height + peak.height * Math.exp(-distanceSquared / (2 * peak.spread ** 2));
+    return wells.reduce((height, well) => {
+      const distanceSquared = (x - well.x) ** 2 + (z - well.z) ** 2;
+      return height - well.depth * Math.exp(-distanceSquared / (2 * well.spread ** 2));
     }, 0);
   }
 
@@ -29,6 +29,60 @@
     return { x: 0, y: 0, vx: 0, vy: 0, home: { x, z, y: terrainHeight(x, z) } };
   });
   const meanHeight = dots.reduce((sum, dot) => sum + dot.home.y, 0) / dots.length;
+
+  const randomStart = () => ({ x: random(-1, 1), z: random(-1, 1) });
+  const fallMs = 360;
+  const rippleMs = 900;
+  const trail = [];
+  let marker = randomStart();
+  // Let the grid form before the first drop.
+  let fallElapsed = -650;
+  let atMinimum = false;
+  let rippleRemaining = 0;
+
+  function dropMarker(point) {
+    marker = point;
+    trail.length = 0;
+    fallElapsed = 0;
+    atMinimum = false;
+    rippleRemaining = 0;
+  }
+
+  function descend() {
+    if (fallElapsed < fallMs) {
+      fallElapsed = Math.min(fallMs, fallElapsed + tickMs);
+      return;
+    }
+    if (atMinimum) {
+      rippleRemaining = Math.max(0, rippleRemaining - tickMs);
+      return;
+    }
+
+    // The negative gradient points toward a weighted average of the well centers.
+    let dx = 0, dz = 0, total = 0;
+    for (const well of wells) {
+      const x = well.x - marker.x, z = well.z - marker.z;
+      const variance = well.spread ** 2;
+      const weight = well.depth * Math.exp(-(x * x + z * z) / (2 * variance)) / variance;
+      dx += weight * x;
+      dz += weight * z;
+      total += weight;
+    }
+    // Normalize to cross flat edges, then ease to a stop near a minimum.
+    const distance = Math.hypot(dx, dz) / total;
+    if (distance < .001) {
+      atMinimum = true;
+      rippleRemaining = rippleMs;
+      return;
+    }
+    const stepSize = Math.min(.035, .00032 * tickMs / distance) / total;
+    const last = trail.at(-1);
+    if (!last || Math.hypot(marker.x - last.x, marker.z - last.z) >= .008) {
+      trail.push({ ...marker });
+    }
+    marker.x += dx * stepSize;
+    marker.z += dz * stepSize;
+  }
 
   let width = 0;
   let height = 0;
@@ -62,6 +116,53 @@
     }
   }
 
+  // Split each grid cell along the same diagonal for drawing and hit testing.
+  function onGrid(point) {
+    const u = (point.x + 1) * (gridSize - 1) / 2;
+    const v = (point.z + 1) * (gridSize - 1) / 2;
+    const col = Math.min(gridSize - 2, Math.floor(u));
+    const row = Math.min(gridSize - 2, Math.floor(v));
+    const index = row * gridSize + col;
+    const du = u - col, dv = v - row;
+    const a = dots[index], b = dots[index + 1], c = dots[index + gridSize];
+    const d = dots[index + gridSize + 1];
+    const interpolate = axis => du + dv <= 1
+      ? a[axis] * (1 - du - dv) + b[axis] * du + c[axis] * dv
+      : d[axis] * (du + dv - 1) + b[axis] * (1 - dv) + c[axis] * (1 - du);
+    return { x: interpolate('x'), y: interpolate('y') };
+  }
+
+  function pickPoint(x, y) {
+    let point;
+    let frontHeight = -Infinity;
+    function testTriangle(a, b, c) {
+      // Barycentric coordinates recover the surface position from the projected triangle.
+      const bx = b.x - a.x, by = b.y - a.y;
+      const cx = c.x - a.x, cy = c.y - a.y;
+      const det = bx * cy - by * cx;
+      if (Math.abs(det) < 1e-8) return;
+      const u = ((x - a.x) * cy - (y - a.y) * cx) / det;
+      const v = ((y - a.y) * bx - (x - a.x) * by) / det;
+      const w = 1 - u - v;
+      if (u < 0 || v < 0 || w < 0) return;
+      const interpolate = axis => a.home[axis] * w + b.home[axis] * u + c.home[axis] * v;
+      // At a shared screen position the higher surface is closer to the viewer.
+      const height = interpolate('y');
+      if (height > frontHeight) {
+        frontHeight = height;
+        point = { x: interpolate('x'), z: interpolate('z') };
+      }
+    }
+    for (let row = 0; row < gridSize - 1; row++) {
+      for (let col = 0; col < gridSize - 1; col++) {
+        const i = row * gridSize + col;
+        testTriangle(dots[i], dots[i + 1], dots[i + gridSize]);
+        testTriangle(dots[i + gridSize + 1], dots[i + 1], dots[i + gridSize]);
+      }
+    }
+    return point;
+  }
+
   function draw() {
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#fff';
@@ -71,6 +172,39 @@
       ctx.moveTo(dot.x + radius, dot.y);
       ctx.arc(dot.x, dot.y, radius, 0, 2 * Math.PI);
     }
+    ctx.fill();
+
+    if (fallElapsed < 0 && !reducedMotion.matches) return;
+    const dot = onGrid(marker);
+    if (fallElapsed < fallMs && !reducedMotion.matches) {
+      const progress = fallElapsed / fallMs;
+      const dropHeight = Math.min(height * .18, 72, Math.max(0, dot.y - radius * 3));
+      dot.y -= dropHeight * (1 - progress ** 2);
+    }
+    if (rippleRemaining > 0) {
+      const remaining = rippleRemaining / rippleMs;
+      ctx.beginPath();
+      ctx.arc(dot.x, dot.y, radius * (3 + 30 * (1 - remaining ** 2)), 0, 2 * Math.PI);
+      ctx.strokeStyle = `rgba(255, 52, 52, ${.85 * remaining})`;
+      ctx.lineWidth = radius * 1.5;
+      ctx.stroke();
+    }
+
+    if (trail.length) {
+      ctx.beginPath();
+      for (const point of trail) {
+        const { x, y } = onGrid(point);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(dot.x, dot.y);
+      ctx.strokeStyle = 'rgba(255, 52, 52, .7)';
+      ctx.lineWidth = radius * 1.4;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ff3434';
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, radius * 3, 0, 2 * Math.PI);
     ctx.fill();
   }
 
@@ -85,6 +219,7 @@
     elapsed += delta - hold;
     while (elapsed >= tickMs) {
       angle = (angle + tickMs * .00024) % (2 * Math.PI);
+      descend();
       step();
       elapsed -= tickMs;
     }
@@ -119,15 +254,16 @@
     else frameId = requestAnimationFrame(animate);
   }
 
-  area.querySelector('.terrain-scatter').addEventListener('click', () => {
-    entranceDelay = 0;
-    const maxSpeed = Math.min(24, Math.min(width, height) * .075);
-    for (const dot of dots) {
-      const direction = random(0, 2 * Math.PI);
-      const speed = random(.6, 1) * maxSpeed;
-      dot.vx = Math.cos(direction) * speed;
-      dot.vy = Math.sin(direction) * speed;
-    }
+  area.querySelector('.terrain-drop').addEventListener('click', event => {
+    const bounds = canvas.getBoundingClientRect();
+    // Keyboard activation has no pointer location.
+    const point = event.detail === 0 ? randomStart() : pickPoint(
+      (event.clientX - bounds.left) * width / bounds.width,
+      (event.clientY - bounds.top) * height / bounds.height
+    );
+    if (!point) return;
+    dropMarker(point);
+    draw();
   });
   reducedMotion.addEventListener('change', updateMotion);
   new ResizeObserver(resize).observe(area);
