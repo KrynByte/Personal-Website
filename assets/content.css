@@ -74,11 +74,17 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 }
 .terrain-field { display: block; pointer-events: none; }
 
-.terrain-drop { border: 0; background: transparent; cursor: pointer; }
-.terrain-drop:focus-visible { outline: 2px solid white; outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) {
-  .terrain-drop { display: none; }
+.terrain-drop {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.terrain-drop:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 
 .weblog-hero {
   display: flex;

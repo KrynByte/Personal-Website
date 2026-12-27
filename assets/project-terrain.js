@@ -76,7 +76,7 @@
       return;
     }
     const stepSize = Math.min(.035, .00032 * tickMs / distance) / total;
-    const last = trail.at(-1);
+    const last = trail[trail.length - 1];
     if (!last || Math.hypot(marker.x - last.x, marker.z - last.z) >= .008) {
       trail.push({ ...marker });
     }
@@ -247,11 +247,23 @@
     draw();
   }
 
+  function finishWithoutMotion() {
+    fallElapsed = fallMs;
+    // Keep the work bounded even for a start near a saddle point.
+    for (let i = 0; i < 4000 && !atMinimum; i++) descend();
+    rippleRemaining = 0;
+  }
+
   function updateMotion() {
     cancelAnimationFrame(frameId);
     lastTime = undefined;
-    if (reducedMotion.matches) { step(true); draw(); }
-    else frameId = requestAnimationFrame(animate);
+    if (reducedMotion.matches) {
+      finishWithoutMotion();
+      step(true);
+      draw();
+    } else {
+      frameId = requestAnimationFrame(animate);
+    }
   }
 
   area.querySelector('.terrain-drop').addEventListener('click', event => {
@@ -263,6 +275,7 @@
     );
     if (!point) return;
     dropMarker(point);
+    if (reducedMotion.matches) finishWithoutMotion();
     draw();
   });
   reducedMotion.addEventListener('change', updateMotion);
