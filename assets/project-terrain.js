@@ -9,7 +9,7 @@
   const tilt = Math.PI / 7;
   const sinTilt = Math.sin(tilt);
   const cosTilt = Math.cos(tilt);
-  const gridSize = 29;
+  const gridSize = 20;
   const peaks = [
     { x: random(-.42, -.14), z: random(-.28, .12), height: random(.90, 1.08), spread: .26 },
     { x: random(.22, .47), z: random(.20, .43), height: random(.58, .77), spread: .20 },
