@@ -1,7 +1,9 @@
 """Build the static website into _site/."""
 
+import argparse
 import ctypes
 from ctypes.util import find_library
+from datetime import date
 from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,6 +12,8 @@ from shutil import copy2, copytree, ignore_patterns, rmtree
 from string import Template
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
+
+from optimize_images import HERO_LIMIT, INLINE_LIMIT, compress
 
 
 ROOT = Path(__file__).resolve().parent
@@ -56,6 +60,22 @@ def site_url(path):
     return quote(path.relative_to(ROOT).as_posix())
 
 
+class PublicFiles:
+    def __init__(self, optimize):
+        self.optimize = optimize
+        self.files = {}
+
+    def add(self, path, limit=INLINE_LIMIT):
+        if path not in self.files:
+            target = path
+            if self.optimize and path.suffix.lower() in IMAGE_TYPES and path.stat().st_size > limit:
+                target = path.with_name(path.name + ".webp")
+                if target.exists():
+                    raise ValueError(f"Generated image conflicts with {target}")
+            self.files[path] = (target, limit)
+        return site_url(self.files[path][0])
+
+
 class BundleLinks(HTMLParser):
     """Make Markdown's relative URLs work from a generated article page."""
 
@@ -75,8 +95,8 @@ class BundleLinks(HTMLParser):
             raise ValueError(f"{self.bundle.relative_to(ROOT)} links outside its bundle: {url}")
         if not target.is_file():
             raise ValueError(f"{self.bundle.relative_to(ROOT)} has a missing linked file: {url}")
-        self.public_files.add(target)
-        return urlunsplit(("", "", "../" + site_url(target), parts.query, parts.fragment))
+        url = self.public_files.add(target)
+        return urlunsplit(("", "", "../" + url, parts.query, parts.fragment))
 
     def handle_starttag(self, tag, attrs):
         self.write_tag(tag, attrs, ">")
@@ -128,13 +148,19 @@ def numbered_bundles(content):
     """Unnumbered folders are drafts. Each section has its own sequence."""
     bundles = {}
     for path in content.glob("*"):
-        match = re.match(r"^([0-9]+)(?:$|[-_. ])", path.name)
-        if not match or not path.is_dir():
+        if not path.is_dir() or not path.name[0].isdigit():
             continue
+        match = re.fullmatch(r"([0-9]+)-([0-9]{4}-[0-9]{2}-[0-9]{2})", path.name)
+        if not match:
+            raise ValueError(f"{path.relative_to(ROOT)} must use NNN-YYYY-MM-DD.")
+        try:
+            published = date.fromisoformat(match[2])
+        except ValueError as error:
+            raise ValueError(f"Invalid date in {path.relative_to(ROOT)}") from error
         number = int(match[1])
         if number in bundles:
-            raise ValueError(f"{path.relative_to(ROOT)} shares number {number} with {bundles[number].name}.")
-        bundles[number] = path
+            raise ValueError(f"{path.relative_to(ROOT)} shares number {number} with {bundles[number][0].name}.")
+        bundles[number] = (path, published)
     return [bundles[number] for number in sorted(bundles, reverse=True)]
 
 
@@ -153,7 +179,7 @@ def render_section(folder, index, section, intro_script, markdown_to_html, publi
     cards = []
     pages = {}
     content = ROOT / "content" / folder
-    for bundle in numbered_bundles(content):
+    for bundle, published in numbered_bundles(content):
         files = [path for path in bundle.iterdir() if path.is_file() and not path.name.startswith(".")]
         markdown_files = [path for path in files if path.suffix.lower() == ".md"]
         images = [path for path in files if path.suffix.lower() in IMAGE_TYPES]
@@ -168,18 +194,16 @@ def render_section(folder, index, section, intro_script, markdown_to_html, publi
 
         html = markdown_to_html(markdown.read_text(encoding="utf-8"))
         title, article = extract_title(html, markdown)
-        page = ROOT / index / f"{markdown.stem}.html"
-        if any(existing.name.casefold() == page.name.casefold() for existing in pages):
-            raise ValueError(f"{label} has a duplicate article filename: {page.name}")
-        image = site_url(heroes[0])
-        public_files.add(heroes[0])
+        page = ROOT / index / f"{bundle.name}.html"
+        image = public_files.add(heroes[0], HERO_LIMIT)
+        timestamp = f'<time datetime="{published.isoformat()}">{published:%d %b %Y}</time>'
         body = BundleLinks(bundle.resolve(), public_files)
         body.feed(article.lstrip())
         body.close()
 
-        cards.append(template("card").substitute(title=title, url=site_url(page), image=image))
+        cards.append(template("card").substitute(title=title, url=site_url(page), image=image, date=timestamp))
         pages[page] = template("article").substitute(
-            title=title, image="../" + image, body="".join(body.parts).rstrip(),
+            title=title, date=timestamp, image="../" + image, body="".join(body.parts).rstrip(),
             navigation=navigation(index, "../"),
         )
 
@@ -197,10 +221,13 @@ def write_site(pages, public_files):
         site = Path(temp) / "_site"
         copytree(ROOT / "assets", site / "assets", ignore=ignore_patterns(".*"))
 
-        for path in sorted(public_files):
-            destination = site / path.relative_to(ROOT)
+        for path, (target, limit) in sorted(public_files.files.items()):
+            destination = site / target.relative_to(ROOT)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            copy2(path, destination)
+            if target == path:
+                copy2(path, destination)
+            else:
+                compress(path, destination, limit)
 
         for path, html in pages.items():
             destination = site / path.relative_to(ROOT)
@@ -216,12 +243,24 @@ def write_site(pages, public_files):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--optimize-images", action="store_true", help="Compress oversized content images using Pillow")
+    args = parser.parse_args()
     markdown_to_html = load_markdown_renderer()
     pages = {ROOT / "about.html": template("about").substitute(navigation=navigation("about"))}
-    public_files = {ROOT / "index.html", ROOT / "dither-snippets.css"}
+    public_files = PublicFiles(args.optimize_images)
+    public_files.add(ROOT / "index.html")
+    public_files.add(ROOT / "dither-snippets.css")
     for folder, index, section, script in SECTIONS:
         pages.update(render_section(folder, index, section, script, markdown_to_html, public_files))
 
+    # Keep previously published links working after the folder migration.
+    for old, new in (("projects/vibe-coding-a-website", "001-2026-12-06"),
+                     ("weblog/my goal in the age of ai", "001-2026-12-27")):
+        pages[ROOT / f"{old}.html"] = (
+            f'<!doctype html>\n<meta http-equiv="refresh" content="0;url={new}.html">\n'
+            f'<a href="{new}.html">Continue to article</a>\n'
+        )
     write_site(pages, public_files)
 
 

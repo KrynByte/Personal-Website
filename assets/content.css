@@ -194,6 +194,14 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
   object-fit: cover;
   filter: brightness(.7);
 }
+.content-card time,
+.article-title time {
+  display: block;
+  margin-bottom: .45rem;
+  font-size: .85rem;
+  letter-spacing: .06em;
+  text-shadow: 0 1px 4px #000;
+}
 .content-card span {
   font: 400 clamp(1.15rem, 3.2vw, 2.15rem)/1.15 var(--display-font);
   overflow-wrap: anywhere;
@@ -205,7 +213,7 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .article-shell { padding-block: clamp(24px, 5vw, 56px) 72px; }
 .article-hero {
   display: grid;
-  grid-template-rows: 3fr 1fr;
+  grid-template-rows: clamp(180px, 42vw, 342px) auto;
   min-height: clamp(250px, 56vw, 456px);
   background: #000;
 }
@@ -220,7 +228,7 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 }
 .article-title {
   display: grid;
-  align-items: center;
+  align-content: center;
   padding: clamp(10px, 2vw, 22px) clamp(18px, 5vw, 42px);
 }
 .article-title h1 {
