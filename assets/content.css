@@ -198,6 +198,7 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .article-title time {
   display: block;
   margin-bottom: .45rem;
+  font-family: var(--display-font);
   font-size: .85rem;
   letter-spacing: .06em;
   text-shadow: 0 1px 4px #000;
