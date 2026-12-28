@@ -112,7 +112,7 @@ function draw() {
     const textMask = masks.find(mask => tx >= mask.left && tx <= mask.right && ty >= mask.top && ty <= mask.bottom);
     const whiteCount = textMask?.whiteCount ?? WHITE_COUNTS[level];
     paintTile(image, tx, ty, micro, whiteCount);
-    if (!textMask) baseCounts[ty * cols + tx] = whiteCount;
+    baseCounts[ty * cols + tx] = whiteCount;
   }
   ctx.putImageData(image, 0, 0);
   setTrailGrid({
