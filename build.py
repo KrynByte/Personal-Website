@@ -215,6 +215,14 @@ def render_section(folder, index, section, intro_script, markdown_to_html, publi
     return pages
 
 
+SECURITY_META = (
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+    'script-src \'self\'; style-src \'self\'; img-src \'self\'; font-src \'self\'; '
+    'base-uri \'none\'; form-action \'none\'">\n'
+    '<meta name="referrer" content="no-referrer">\n'
+)
+
+
 def write_site(pages, public_files):
     # Stage a complete build so an invalid article leaves the previous preview intact.
     with TemporaryDirectory(prefix=".build-", dir=ROOT) as temp:
@@ -233,7 +241,7 @@ def write_site(pages, public_files):
             destination = site / path.relative_to(ROOT)
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(
-                html.replace("<!doctype html>\n", "<!doctype html>\n" + GENERATED, 1),
+                html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + GENERATED + SECURITY_META, 1),
                 encoding="utf-8",
             )
 
@@ -249,7 +257,7 @@ def main():
     markdown_to_html = load_markdown_renderer()
     pages = {ROOT / "about.html": template("about").substitute(navigation=navigation("about"))}
     public_files = PublicFiles(args.optimize_images)
-    public_files.add(ROOT / "index.html")
+    pages[ROOT / "index.html"] = (ROOT / "index.html").read_text(encoding="utf-8")
     public_files.add(ROOT / "dither-snippets.css")
     for folder, index, section, script in SECTIONS:
         pages.update(render_section(folder, index, section, script, markdown_to_html, public_files))
@@ -258,7 +266,7 @@ def main():
     for old, new in (("projects/vibe-coding-a-website", "001-2026-12-06"),
                      ("weblog/my goal in the age of ai", "001-2026-12-27")):
         pages[ROOT / f"{old}.html"] = (
-            f'<!doctype html>\n<meta http-equiv="refresh" content="0;url={new}.html">\n'
+            f'<!doctype html>\n<meta charset="utf-8">\n<meta http-equiv="refresh" content="0;url={new}.html">\n'
             f'<a href="{new}.html">Continue to article</a>\n'
         )
     write_site(pages, public_files)

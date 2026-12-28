@@ -1,0 +1,9 @@
+.DS_Store
+/_site/
+/.build-*/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example

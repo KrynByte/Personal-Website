@@ -18,10 +18,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -31,13 +33,17 @@ jobs:
           sudo apt-get install -y libcmark-gfm-dev
 
       - name: Install image encoder
-        run: python3 -m pip install "Pillow>=11.3,<13" "resvg-py==0.2.0"
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+
+      - name: Check image metadata
+        run: python3 check_images.py
 
       - name: Build website and compress covers and figures
         run: python3 build.py --optimize-images
 
       - name: Upload the generated site
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
 
@@ -53,4 +59,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

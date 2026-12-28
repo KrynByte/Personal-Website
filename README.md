@@ -1,26 +1,11 @@
-# Personal website
+# Vibe Coding a Website
 
-## Adding a post or project
+[Visit the website](https://krynbyte.github.io/Personal-Website/) · [Read the project post](https://krynbyte.github.io/Personal-Website/projects/001-2026-12-06.html)
 
-1. Create a folder such as `content/blog/002-2026-12-28/` or `content/projects/002-2026-12-28/`. Use the next number in that section followed by the publication date in `YYYY-MM-DD` format. Higher numbers appear first. Unnumbered folders stay out of the build. Duplicate numbers and invalid dates fail the build.
-2. Add a Markdown file and a cover with matching base names, such as `002-2026-12-28.md` and `002-2026-12-28.jpg`. Reference additional figures in Markdown using relative paths.
-3. Start with a heading such as `# My New Entry`. The first heading supplies the card, article and browser titles. The folder supplies the article URL and the date shown above the title. Changing the heading keeps the URL intact.
-4. Run `python3 build.py` with libcmark-gfm or libcmark installed to preview the site in `_site/`.
+I’d had a picture of this website in my head for about a year. I wanted a black-and-white pixelated wallpaper, somewhere to put my projects and a weblog. I had very little web development experience and a fair bit of scepticism about AI coding tools, so I tried an experiment. Could I get the site I wanted by describing it to Codex, without writing or reviewing the code myself?
 
-## Published images
+The first prototype was fun. I could describe how a grid of 16 × 16 pixel tiles should use different patterns of white dots to create seven shades of grey, then see it moving on screen. Getting the spacing, typography and interactions right took a lot more back and forth. Codex kept making design decisions for me, and I leaned on what I already knew about programming to explain what I wanted changed.
 
-The GitHub Pages workflow runs on pushes to `main` and manual dispatches. It compresses the published copies of local content images, keeping the originals in Git.
+I got a working site in about a day. Between waiting for changes and correcting them, I doubt I saved much time over an experienced web developer. What I did get was the chance to build something I’d been putting off for a year.
 
-| Image | Target size |
-| --- | --- |
-| Inline figure | 80–200 KB |
-| Cover used on cards and article banners | 150–300 KB |
-
-Images already under the upper limit pass through unchanged, even below the target range. Larger images become WebP. The encoder tries lower quality settings before reducing dimensions further. Oversized SVGs become static raster images and animated images use animated WebP.
-
-To run the same build locally in a Python 3.12 virtual environment, use
-
-```sh
-python3 -m pip install "Pillow>=11.3,<13" "resvg-py==0.2.0"
-python3 build.py --optimize-images
-```
+The site uses HTML, CSS and JavaScript. GitHub Actions runs a small Python build that turns Markdown into pages and compresses images for GitHub Pages.

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Install with: cp .githooks/pre-commit .git/hooks/pre-commit
+python=python3
+if [ -x .venv/bin/python ]; then python=.venv/bin/python; fi
+exec "$python" check_images.py --staged
