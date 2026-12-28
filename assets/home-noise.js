@@ -3,7 +3,30 @@
 const canvas = document.querySelector('#noise');
 const ctx = canvas.getContext('2d', { alpha: false });
 const stage = canvas.parentElement;
-const setTrailGrid = createNoiseTrail(canvas, ctx, { touch: true, preventPan: stage.classList.contains('stage') });
+const isHome = stage.classList.contains('stage');
+const setTrailGrid = createNoiseTrail(canvas, ctx, {
+  touch: true, preventPan: isHome, idlePath: isHome ? createIdlePath : null,
+});
+
+// Travel between opposite edges. Blend two waves around a gently drifting
+// centerline, leaving enough room for both waves inside the other two edges.
+function createIdlePath(width, height) {
+  const horizontal = Math.random() < .5;
+  const reverse = Math.random() < .5;
+  const start = .25 + Math.random() * .5;
+  const end = .25 + Math.random() * .5;
+  const phase = Math.random() * 2 * Math.PI;
+  const turns = 1.4 + Math.random() * 1.4;
+  const amplitude = Math.min(.17, .11 * (horizontal ? width / height : height / width));
+  return t => {
+    const along = reverse ? 1 - t : t;
+    const angle = t * turns * 2 * Math.PI;
+    const wave = Math.sin(angle + phase) + .35 * Math.sin(2.3 * angle - phase);
+    const across = start + (end - start) * t + amplitude * wave;
+    return horizontal ? { x: along * width, y: across * height }
+      : { x: across * width, y: along * height };
+  };
+}
 const identity = stage.querySelector('.identity');
 const pageLinks = stage.querySelector('.page-links');
 const seed = crypto.getRandomValues(new Uint32Array(1))[0] || Date.now();

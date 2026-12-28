@@ -1,10 +1,35 @@
-function createNoiseTrail(canvas, context, { touch = false, preventPan = false } = {}) {
+function createNoiseTrail(canvas, context, { touch = false, preventPan = false, idlePath = null } = {}) {
   const duration = 3000;
   const radius = 1.5;
   const darkness = .78;
   const tiles = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let grid, previousPointer, frame;
+  const idleInterval = 5000;
+  let idleTimer, idle;
+
+  function resetIdle() {
+    if (!idlePath) return;
+    clearTimeout(idleTimer);
+    idle = undefined;
+    if (grid && !document.hidden && !reducedMotion.matches) {
+      idleTimer = setTimeout(startIdle, idleInterval);
+    }
+  }
+
+  function startIdle() {
+    const { image, tileSize } = grid;
+    const path = idlePath(image.width / tileSize, image.height / tileSize);
+    previousPointer = undefined;
+    idle = { path, previous: path(0), start: performance.now() };
+    if (frame === undefined) frame = requestAnimationFrame(draw);
+    idleTimer = setTimeout(startIdle, idleInterval);
+  }
+
+  if (idlePath) {
+    document.addEventListener('visibilitychange', resetIdle);
+    reducedMotion.addEventListener('change', resetIdle);
+  }
 
   function strengthAt(tile, time) {
     const elapsed = Math.max(0, Math.min(1, (time - tile.time) / duration));
@@ -28,6 +53,13 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
 
   function draw(time) {
     const { image, tileSize, baseCounts, paintTile } = grid;
+    if (idle) {
+      const progress = Math.max(0, Math.min(1, (time - idle.start) / 4700));
+      const point = idle.path(progress);
+      traceSegment(idle.previous, point, time);
+      idle.previous = point;
+      if (progress === 1) idle = undefined;
+    }
     for (const [index, tile] of tiles) {
       const baseCount = baseCounts[index];
       const whiteCount = Math.round(baseCount * (1 - strengthAt(tile, time)));
@@ -38,7 +70,15 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
       }
       if (whiteCount === baseCount) tiles.delete(index);
     }
-    frame = tiles.size ? requestAnimationFrame(draw) : undefined;
+    frame = idle || tiles.size ? requestAnimationFrame(draw) : undefined;
+  }
+
+  function traceSegment(start, { x, y }, time) {
+    const dx = x - start.x, dy = y - start.y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 2));
+    for (let step = 1; step <= steps; step++) {
+      darkenNear(start.x + dx * step / steps, start.y + dy * step / steps, time);
+    }
   }
 
   const stage = canvas.parentElement;
@@ -55,13 +95,7 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
     // Start fresh when the input changes or the canvas moves with the page.
     const continuous = previousPointer?.id === id &&
       previousPointer.left === bounds.left && previousPointer.top === bounds.top;
-    const start = continuous ? previousPointer : { x, y };
-    const dx = x - start.x, dy = y - start.y;
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 2));
-    const time = performance.now();
-    for (let step = 1; step <= steps; step++) {
-      darkenNear(start.x + dx * step / steps, start.y + dy * step / steps, time);
-    }
+    traceSegment(continuous ? previousPointer : { x, y }, { x, y }, performance.now());
     previousPointer = { id, x, y, left: bounds.left, top: bounds.top };
     if (tiles.size && frame === undefined) frame = requestAnimationFrame(draw);
   }
@@ -69,6 +103,7 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
   const nativeTouch = touch && 'ontouchstart' in window;
   if (nativeTouch) {
     function traceTouch(event) {
+      resetIdle();
       if (event.touches.length !== 1) {
         previousPointer = undefined;
         return;
@@ -81,13 +116,17 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
     stage.addEventListener('touchstart', traceTouch, { passive: true });
     stage.addEventListener('touchmove', traceTouch, { passive: !preventPan });
     for (const type of ['touchend', 'touchcancel']) {
-      stage.addEventListener(type, () => { previousPointer = undefined; }, { passive: true });
+      stage.addEventListener(type, () => {
+        previousPointer = undefined;
+        resetIdle();
+      }, { passive: true });
     }
   }
 
   function tracePointer(event) {
     if (!event.isPrimary || (!touch && event.pointerType !== 'mouse')) return;
     if (nativeTouch && event.pointerType === 'touch') return;
+    resetIdle();
     trace(event, event.pointerId);
   }
   stage.addEventListener('pointermove', tracePointer, { passive: true });
@@ -99,8 +138,18 @@ function createNoiseTrail(canvas, context, { touch = false, preventPan = false }
   }
 
   return function setGrid(nextGrid) {
+    const previousGrid = grid;
     grid = nextGrid;
     tiles.clear();
     previousPointer = undefined;
+    if (!idlePath) return;
+    if (!previousGrid) {
+      if (!document.hidden && !reducedMotion.matches) startIdle();
+      return;
+    }
+    // Font loading repaints the same grid. Keep the opening trail in motion.
+    if (previousGrid.image.width !== grid.image.width ||
+        previousGrid.image.height !== grid.image.height ||
+        previousGrid.tileSize !== grid.tileSize) resetIdle();
   };
 }
